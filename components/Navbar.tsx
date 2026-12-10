@@ -1,4 +1,5 @@
 import Link from "next/link";
+import WalletButton from "@/components/WalletButton";
 
 export function Logo() {
   return (
@@ -20,7 +21,7 @@ export default function Navbar() {
         <Link href="/markets">Markets</Link>
         <Link href="/portfolio">Portfolio</Link>
         <Link href="/swap">Swap</Link>
-        <button className="btn btn-primary" disabled>Connect wallet</button>
+        <WalletButton />
       </div>
     </nav>
   );
