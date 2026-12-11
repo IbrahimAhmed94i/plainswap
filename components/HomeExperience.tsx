@@ -191,9 +191,13 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const delay = media.matches ? 0 : index * 110;
     let frame = 0;
+    const resolve = () => {
+      setScrambledText("");
+      setResolved(true);
+    };
     const timer = setTimeout(() => {
       if (media.matches) {
-        setResolved(true);
+        resolve();
         return;
       }
 
@@ -203,7 +207,7 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
       const animate = (now: number) => {
         const progress = Math.min(1, (now - start) / 420);
         if (progress === 1) {
-          setResolved(true);
+          resolve();
           return;
         }
         if (now - lastUpdate >= 38) {
@@ -218,7 +222,7 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
       if (!media.matches) return;
       clearTimeout(timer);
       cancelAnimationFrame(frame);
-      setResolved(true);
+      resolve();
     };
     media.addEventListener("change", finish);
     return () => {
@@ -233,7 +237,9 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
       <code className="home-translation-raw">{field}: {raw}</code>
       <p className="home-translation-plain">
         <span className="sr-only">{plain}</span>
-        <span aria-hidden="true">{resolved ? plain : scrambledText}</span>
+        {resolved
+          ? <span aria-hidden="true">{plain}</span>
+          : scrambledText && <span className="home-translation-scramble" aria-hidden="true">{scrambledText}</span>}
       </p>
     </div>
   );
