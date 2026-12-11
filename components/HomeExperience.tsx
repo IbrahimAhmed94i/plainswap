@@ -161,80 +161,11 @@ function LiveTicker({
   );
 }
 
-function useRevealInView() {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const [entered, setEntered] = useState(false);
-
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setEntered(true);
-      observer.disconnect();
-    }, { threshold: 0.35 });
-    observer.observe(row);
-    return () => observer.disconnect();
-  }, []);
-
-  return { rowRef, entered };
-}
-
-function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[number] & { index: number }) {
-  const { rowRef, entered } = useRevealInView();
-  const [scrambledText, setScrambledText] = useState("");
-  const [resolved, setResolved] = useState(false);
-
-  useEffect(() => {
-    if (!entered) return;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const delay = media.matches ? 0 : index * 110;
-    let frame = 0;
-    const timer = setTimeout(() => {
-      if (media.matches) {
-        setResolved(true);
-        return;
-      }
-
-      setScrambledText(scrambleText(plain, 0));
-      const start = performance.now();
-      let lastUpdate = 0;
-      const animate = (now: number) => {
-        const progress = Math.min(1, (now - start) / 420);
-        if (progress === 1) {
-          setResolved(true);
-          return;
-        }
-        if (now - lastUpdate >= 38) {
-          lastUpdate = now;
-          setScrambledText(scrambleText(plain, progress));
-        }
-        frame = requestAnimationFrame(animate);
-      };
-      frame = requestAnimationFrame(animate);
-    }, delay);
-    const finish = () => {
-      if (!media.matches) return;
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-      setResolved(true);
-    };
-    media.addEventListener("change", finish);
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-      media.removeEventListener("change", finish);
-    };
-  }, [entered, index, plain]);
-
+function TranslationRow({ field, raw, plain }: (typeof TRANSLATIONS)[number]) {
   return (
-    <div className={`home-translation-row${resolved || scrambledText ? " is-visible" : ""}`} ref={rowRef}>
+    <div className="home-translation-row">
       <code className="home-translation-raw">{field}: {raw}</code>
-      <p className="home-translation-plain">
-        <span className="sr-only">{plain}</span>
-        <span aria-hidden="true">{resolved ? plain : scrambledText}</span>
-      </p>
+      <p className="home-translation-plain">{plain}</p>
     </div>
   );
 }
@@ -603,7 +534,7 @@ export default function HomeExperience({ children }: { children: ReactElement<{ 
           <h2>Other apps show you this. Plainswap tells you this.</h2>
         </header>
         <div className="home-translation-table">
-          {TRANSLATIONS.map((row, index) => <TranslationRow {...row} index={index} key={row.field} />)}
+          {TRANSLATIONS.map((row) => <TranslationRow {...row} key={row.field} />)}
         </div>
       </section>
 

@@ -12,6 +12,15 @@ test("maps EIP-6963 identities to familiar wallet names and suppresses generic d
   assert.deepEqual(options.map(({ name }) => name), ["MetaMask", "Rabby"]);
 });
 
+test("maps Trust Wallet and Rainbow EIP-6963 identities to curated names", () => {
+  const options = mapWalletConnectors([
+    { uid: "trust", id: "com.trustwallet.app", name: "Trust Wallet", type: "injected" },
+    { uid: "rainbow", id: "me.rainbow", name: "Ethereum", type: "injected", rdns: "me.rainbow" },
+  ]);
+
+  assert.deepEqual(options.map(({ name }) => name), ["Trust Wallet", "Rainbow"]);
+});
+
 test("prefers the Coinbase SDK connector when its injected provider is also discovered", () => {
   const options = mapWalletConnectors([
     { uid: "coinbase-injected", id: "com.coinbase.wallet", name: "Coinbase Wallet", type: "injected" },
