@@ -8,13 +8,50 @@ import {
   useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import Image from "next/image";
 import { useConnect } from "wagmi";
 import { mapWalletConnectors, walletErrorMessage } from "@/lib/walletUtils.mjs";
 
 type Props = { onClose: () => void };
 
-const walletConnectConfigured = Boolean(process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID);
 const GET_WALLET_URL = "https://ethereum.org/en/wallets/";
+const CURATED_WALLETS = [
+  {
+    name: "MetaMask",
+    icon: "/wallet-icons/metamask.ico",
+    downloadUrl: "https://metamask.io/download/",
+  },
+  {
+    name: "Trust Wallet",
+    icon: "/wallet-icons/trust-wallet.ico",
+    downloadUrl: "https://trustwallet.com/download",
+  },
+  {
+    name: "Phantom",
+    icon: "/wallet-icons/phantom.svg",
+    downloadUrl: "https://phantom.com/download",
+  },
+  {
+    name: "Rabby",
+    icon: "/wallet-icons/rabby.png",
+    downloadUrl: "https://rabby.io/",
+  },
+  {
+    name: "Rainbow",
+    icon: "/wallet-icons/rainbow.png",
+    downloadUrl: "https://rainbow.me/",
+  },
+  {
+    name: "Coinbase Wallet",
+    icon: "/wallet-icons/coinbase-wallet.ico",
+    downloadUrl: "https://www.coinbase.com/wallet/download",
+  },
+  {
+    name: "WalletConnect",
+    icon: "/wallet-icons/walletconnect.svg",
+    downloadUrl: "https://walletconnect.com/",
+  },
+] as const;
 
 function subscribeToInjectedProvider(callback: () => void) {
   window.addEventListener("eip6963:announceProvider", callback);
@@ -74,7 +111,7 @@ export default function WalletModal({ onClose }: Props) {
       }
 
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        const walletOptions = [...(dialog?.querySelectorAll<HTMLButtonElement>("[data-wallet-option]:not(:disabled)") ?? [])];
+        const walletOptions = [...(dialog?.querySelectorAll<HTMLElement>("[data-wallet-option]:not(:disabled)") ?? [])];
         if (walletOptions.length < 2) return;
         const currentIndex = walletOptions.findIndex((walletOption) => walletOption === document.activeElement);
         const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -119,6 +156,17 @@ export default function WalletModal({ onClose }: Props) {
     if (event.target === event.currentTarget) onClose();
   }
 
+  const curatedRows = CURATED_WALLETS.map((wallet) => ({
+    wallet,
+    connector: availableOptions.find((option) => option.name === wallet.name),
+  }));
+  const curatedConnectorUids = new Set(
+    curatedRows.flatMap(({ connector }) => connector ? [connector.uid] : []),
+  );
+  const additionalOptions = availableOptions.filter(
+    (option) => !curatedConnectorUids.has(option.uid),
+  );
+
   return (
     <div className="wallet-modal-backdrop" onClick={onBackdropClick} role="presentation">
       <div
@@ -151,12 +199,47 @@ export default function WalletModal({ onClose }: Props) {
 
         {!hasDetectedInjectedWallet && (
           <p className="wallet-modal-notice">
-            No browser wallet detected. Coinbase Wallet{walletConnectConfigured ? " or WalletConnect" : ""} can still connect.
+            No browser extension detected. Choose a wallet to connect or get it from its official site.
           </p>
         )}
 
         <div className="wallet-option-list" role="group" aria-label="Available wallets">
-          {availableOptions.map((option) => (
+          {curatedRows.map(({ wallet, connector }) => connector ? (
+            <button
+              type="button"
+              className="wallet-option"
+              key={wallet.name}
+              data-wallet-option
+              disabled={isPending}
+              aria-label={`Connect with ${wallet.name}`}
+              onClick={() => connectWallet(connector.uid)}
+            >
+              <span className="wallet-option-icon" aria-hidden="true">
+                <Image src={wallet.icon} width={24} height={24} unoptimized alt="" />
+              </span>
+              <span className="wallet-option-name">{wallet.name}</span>
+              <span className="wallet-option-action">
+                {isPending && activeConnectorUid === connector.uid ? "Connecting…" : "Connect"}
+              </span>
+            </button>
+          ) : (
+            <a
+              className="wallet-option wallet-option-install"
+              key={wallet.name}
+              data-wallet-option
+              href={wallet.downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Get ${wallet.name}`}
+            >
+              <span className="wallet-option-icon" aria-hidden="true">
+                <Image src={wallet.icon} width={24} height={24} unoptimized alt="" />
+              </span>
+              <span className="wallet-option-name">{wallet.name}</span>
+              <span className="wallet-option-action wallet-option-badge">Get</span>
+            </a>
+          ))}
+          {additionalOptions.map((option) => (
             <button
               type="button"
               className="wallet-option"
@@ -167,7 +250,9 @@ export default function WalletModal({ onClose }: Props) {
               onClick={() => connectWallet(option.uid)}
             >
               <span className="wallet-option-icon" aria-hidden="true">
-                {option.name.charAt(0)}
+                {option.icon
+                  ? <Image src={option.icon} width={24} height={24} unoptimized alt="" />
+                  : option.name.charAt(0)}
               </span>
               <span className="wallet-option-name">{option.name}</span>
               <span className="wallet-option-action">
@@ -175,15 +260,6 @@ export default function WalletModal({ onClose }: Props) {
               </span>
             </button>
           ))}
-          {!walletConnectConfigured && (
-            <div className="wallet-option wallet-option-disabled" aria-disabled="true">
-              <span className="wallet-option-icon" aria-hidden="true">W</span>
-              <span className="wallet-option-name">
-                WalletConnect <span className="wallet-option-note">Project ID required</span>
-              </span>
-              <span className="wallet-option-action">Unavailable</span>
-            </div>
-          )}
         </div>
 
         {errorMessage && (
