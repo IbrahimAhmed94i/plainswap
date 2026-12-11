@@ -12,6 +12,7 @@ Plainswap is a Web3 app that explains every swap in plain English: what you pay,
 
 - [x] **Step 1: Foundation.** Next.js app, design system, landing page and deployment on Vercel.
   - Built the responsive app shell, landing page, and shared design tokens for color, type and surfaces.
+  - Rebuilt the home page as a Noise to Clarity landing page with a live ticker, transaction translator, and market pulse.
 - [x] **Step 2: Wallet connection.** Connect a browser wallet (MetaMask, Coinbase Wallet), show balance and address, switch networks, and handle rejected requests and wrong networks.
   - Added wallet connection, native balance and address display, and Sepolia/Base Sepolia network switching.
 - [x] **Step 3: Live markets.** Real-time prices streamed from Binance, market data from CoinGecko, search, pagination and 7-day sparklines. Per-coin candlestick charts with live updates, MA, EMA, Bollinger Bands, volume, RSI and MACD.
@@ -38,6 +39,10 @@ A calm, high-contrast dark interface with one strong accent color.
 | Up / Down | `#2BD9A0` / `#FF5A6E` | Price changes |
 
 Typefaces: **Unbounded** for headings, **Inter** for text, **JetBrains Mono** with tabular numbers for prices, so live numbers never jump.
+
+### Design concept
+
+Noise to Clarity turns crypto’s dense jargon into one clear sentence: the intro visualizes the confusion, then resolves into a plain-English swap preview—the promise of Plainswap.
 
 ## Tech stack
 

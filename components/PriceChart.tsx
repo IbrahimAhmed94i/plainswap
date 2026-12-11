@@ -49,6 +49,7 @@ export default function PriceChart({ symbol }: { symbol: string }) {
   useEffect(() => {
     let cancelled = false;
     candles.current = [];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset the loading view immediately when chart inputs change.
     setState("loading");
     fetchKlines(pair, tf)
       .then((c) => {

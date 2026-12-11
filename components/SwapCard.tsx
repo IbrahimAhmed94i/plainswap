@@ -93,6 +93,7 @@ export default function SwapCard() {
   useEffect(() => {
     if (phase !== "running") return;
     if (step >= steps.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Complete the simulated sequence as soon as its last step is reached.
       setPhase("done");
       return;
     }

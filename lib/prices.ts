@@ -33,6 +33,7 @@ export function usePrices() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Begin initial price polling when the hook mounts.
     load();
     const id = setInterval(load, 10000);
     return () => clearInterval(id);
