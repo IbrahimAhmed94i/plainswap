@@ -29,6 +29,34 @@ a{color:var(--muted);text-decoration:none}a:hover{color:var(--text)}
 .navbar-main>.wallet-control{grid-column:3;grid-row:1}
 .navbar-links{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:28px;flex-wrap:wrap}
 .wallet-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wallet-connection-status{justify-content:flex-end}
+.wallet-network-warning{color:var(--warn);font-size:13px;font-weight:600}
+.wallet-account-display{cursor:default;gap:10px}
+.wallet-disconnect{white-space:nowrap}
+.wallet-error{flex-basis:100%;color:var(--down);font-size:12px;text-align:right}
+.wallet-modal-backdrop{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.76);backdrop-filter:blur(8px)}
+.wallet-modal{width:100%;max-width:440px;max-height:min(86vh,720px);display:flex;flex-direction:column;gap:16px;padding:24px;overflow-y:auto;box-shadow:0 24px 80px rgba(0,0,0,.48)}
+.wallet-modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.wallet-modal-eyebrow{margin:0 0 8px;color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.13em}
+.wallet-modal-header h2{margin:0;font-size:23px}
+.wallet-modal-close{width:38px;height:38px;flex:none;padding:0;font-size:24px}
+.wallet-modal-description{margin:0;font-size:14px;line-height:1.55}
+.wallet-modal-notice{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:12px;color:var(--muted);font-size:13px;line-height:1.5}
+.wallet-option-list{display:flex;flex-direction:column;gap:8px}
+.wallet-option{display:flex;width:100%;min-height:60px;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--raised);color:var(--text);text-align:left;font:inherit;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.wallet-option:hover:not(:disabled){border-color:var(--accent);background:#22262b}
+.wallet-option:disabled{opacity:.62;cursor:progress}
+.wallet-option-icon{display:grid;width:36px;height:36px;flex:none;place-items:center;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--accent);font-size:15px;font-weight:700}
+.wallet-option-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;font-size:14px;font-weight:600}
+.wallet-option-note{color:var(--muted);font-size:11px;font-weight:400}
+.wallet-option-action{color:var(--muted);font-size:12px;white-space:nowrap}
+.wallet-option-disabled{cursor:not-allowed;opacity:.72}
+.wallet-modal-error{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid rgba(255,90,110,.48);border-radius:12px;background:rgba(255,90,110,.07)}
+.wallet-modal-error p{margin:0;color:var(--text);font-size:13px;line-height:1.45}
+.wallet-retry{height:38px;flex:none;padding:0 14px;font-size:13px}
+.wallet-modal-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;font-size:13px}
+.wallet-get-wallet{color:var(--accent);font-weight:600}
+.wallet-get-wallet:hover{color:var(--text)}
 .token-selector-button{height:44px;min-width:112px;padding:0 12px;gap:8px}
 .token-logo{width:32px;height:32px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700}
 .token-backdrop{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.68)}
@@ -99,6 +127,10 @@ a{color:var(--muted);text-decoration:none}a:hover{color:var(--text)}
   .navbar-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .navbar-links{display:flex;width:100%;justify-content:flex-start;gap:20px;font-size:14px}
   .wallet-control .btn{height:40px;padding:0 14px;font-size:14px}
+  .wallet-connection-status{justify-content:flex-start}
+  .wallet-error{text-align:left}
+  .wallet-modal-backdrop{align-items:flex-end;padding:0}
+  .wallet-modal{max-height:min(88vh,780px);padding:22px 18px max(22px,env(safe-area-inset-bottom));border-radius:var(--radius) var(--radius) 0 0;border-bottom:0}
   .token-backdrop{align-items:flex-end;padding:0}
   .token-dialog{width:100%;max-height:min(86vh,760px);padding:20px 16px max(20px,env(safe-area-inset-bottom));border-radius:var(--radius) var(--radius) 0 0;border-bottom:0}
   .markets-page{padding-top:32px;padding-bottom:64px}

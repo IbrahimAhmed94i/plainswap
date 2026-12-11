@@ -59,6 +59,16 @@ npm run dev
 
 Open http://localhost:3000. To connect a wallet, install the MetaMask browser extension, or open the site inside the MetaMask mobile app browser.
 
+### WalletConnect
+
+To enable WalletConnect, add a WalletConnect Cloud project ID to your local `.env.local` file:
+
+```env
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
+```
+
+The project ID is public configuration, not a private key. Do not commit `.env.local`.
+
 ## Project structure
 
 ```
