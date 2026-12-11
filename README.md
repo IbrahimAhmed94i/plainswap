@@ -2,80 +2,114 @@
 
 **Swap tokens without the confusion.**
 
-Plainswap is a Web3 app that explains every swap in plain English: what you pay, what you get and what it costs, before you sign anything.
+Plainswap is a testnet DeFi application that makes token swaps easier to understand. It combines live market data with on-chain quotes and explains what a swap is expected to cost and return before the user signs a transaction.
 
-**Live demo:** https://plainswap.vercel.app
+> **Testnet only.** Wallet connections and transactions are limited to Sepolia and Base Sepolia. Swaps are currently supported for WETH/USDC on Base Sepolia. Do not use this application with real funds.
 
-> Status: in active development. Swaps run on testnets only (Sepolia, Base Sepolia). No real funds are used.
+**Live demo:** [plainswap.vercel.app](https://plainswap.vercel.app)
 
-## Progress
+## Features
 
-- [x] **Step 1: Foundation.** Next.js app, design system, landing page and deployment on Vercel.
-  - Built the responsive app shell, landing page, and shared design tokens for color, type and surfaces.
-  - Rebuilt the home page as a Noise to Clarity landing page with a live ticker, transaction translator, and market pulse.
-- [x] **Step 2: Wallet connection.** Connect a browser wallet (MetaMask, Coinbase Wallet), show balance and address, switch networks, and handle rejected requests and wrong networks.
-  - Added wallet connection, native balance and address display, and Sepolia/Base Sepolia network switching.
-- [x] **Step 3: Live markets.** Real-time prices streamed from Binance, market data from CoinGecko, search, pagination and 7-day sparklines. Per-coin candlestick charts with live updates, MA, EMA, Bollinger Bands, volume, RSI and MACD.
-  - Added live prices from Binance WebSocket and CoinGecko market data, plus search, pagination and 7-day sparklines.
-  - Added price charts with live candles, moving averages, Bollinger Bands, volume, RSI and MACD.
-  - Upgraded Markets with the top 500 coins, fast search, sortable filters, saved watchlists, mobile cards and live price flashes.
-- [x] **Step 4: Swap screen.** Token pickers, live quotes, plain-English summary, balance check, review dialog and step-by-step progress. Every state is designed: disconnected, wrong network, loading, error, insufficient balance and success. Execution is simulated until Step 5.
-  - Built the swap card with token selection, live quotes, balance checks, plain-English summaries and review/progress dialogs.
-- [x] **Step 5a: First real on-chain transactions.** Wrap and unwrap ETH/WETH on Sepolia and Base Sepolia with wallet confirmation, receipt tracking, explorer links and handling for rejected, failed and reverted transactions.
-  - Built the wrap card for real ETH/WETH deposits and withdrawals with receipt status and explorer links.
-- [ ] **Step 5b: Uniswap swaps.** On-chain quotes, token approval and swaps on Base Sepolia, once a pool with liquidity is verified.
-- [ ] **Step 6: Portfolio and activity.** Holdings, allocation chart and transaction history.
-- [ ] **Step 7: Quality.** Tests, CI and a full design case study.
+- Curated wallet chooser with EIP-6963 discovery for popular browser wallets.
+- Live market data from CoinGecko and Binance, including streamed prices and charts.
+- Uniswap V3 WETH/USDC quotes on Base Sepolia with configurable slippage and minimum received.
+- Exact-amount USDC approvals, real SwapRouter02 execution, receipt tracking, and Basescan links.
+- ETH/WETH wrap and unwrap on Sepolia and Base Sepolia.
+- Portfolio view for native ETH and USDC balances on Base Sepolia.
+- Plain-English swap summaries and responsive dark UI.
 
-## Design
+## Screenshots
 
-A calm, high-contrast dark interface with one strong accent color.
+<p align="center">
+  <img src="./public/screenshots/landing.png" alt="Plainswap landing page with a live swap preview" width="100%">
+</p>
+<p align="center"><strong>Landing page</strong> · Noise to Clarity</p>
 
-| Token | Value | Use |
-|---|---|---|
-| Background | `#0B0C0E` | Page |
-| Surface | `#141619` | Cards |
-| Accent | `#D4FF3F` | Primary actions and logo |
-| Up / Down | `#2BD9A0` / `#FF5A6E` | Price changes |
-
-Typefaces: **Unbounded** for headings, **Inter** for text, **JetBrains Mono** with tabular numbers for prices, so live numbers never jump.
-
-### Design concept
-
-Noise to Clarity turns crypto’s dense jargon into one clear sentence: the intro visualizes the confusion, then resolves into a plain-English swap preview—the promise of Plainswap.
+<table>
+  <tr>
+    <th align="center">Swap</th>
+    <th align="center">Portfolio</th>
+  </tr>
+  <tr>
+    <td><img src="./public/screenshots/swap.png" alt="Swap page with 1 ETH entered and a live quote" width="100%"></td>
+    <td><img src="./public/screenshots/portfolio.png" alt="Portfolio page showing the disconnected wallet state" width="100%"></td>
+  </tr>
+</table>
 
 ## Tech stack
 
-- Next.js (App Router), React and TypeScript
-- wagmi, viem and TanStack Query for wallet and blockchain access
-- Vercel for hosting and automatic deployments
+- **Next.js App Router**, React, and **TypeScript**
+- **wagmi** and **viem** for wallet connectivity and Ethereum interactions
+- **TanStack Query** through wagmi for asynchronous chain data
+- **Uniswap V3** QuoterV2 and SwapRouter02 for Base Sepolia quotes and swaps
+- **Binance** for live price streams and **CoinGecko** for market data
+- CSS design tokens and CSS Modules for responsive styling
 
 ## Getting started
 
+Use Node.js 20 or newer and npm.
+
 ```bash
-npm install
+git clone https://github.com/IbrahimAhmed94i/plainswap.git
+cd plainswap
+npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. To connect a wallet, install the MetaMask browser extension, or open the site inside the MetaMask mobile app browser.
+Open [http://localhost:3000](http://localhost:3000). Install a supported wallet, connect to Sepolia or Base Sepolia, and use testnet funds only.
 
-### WalletConnect
+### Environment variables
 
-To enable WalletConnect, add a WalletConnect Cloud project ID to your local `.env.local` file:
+WalletConnect is optional. To enable it, create a WalletConnect Cloud project and add its public project ID to a local `.env.local` file:
 
 ```env
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id
 ```
 
-The project ID is public configuration, not a private key. Do not commit `.env.local`.
+The project ID is public configuration, not a private key. Never commit `.env.local` or put private keys in application configuration. Without this variable, the other configured wallet connectors remain available.
 
-## Project structure
+## Development checks
 
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
 ```
-app/          Pages: home, markets, portfolio, swap; cached markets and search API routes; shared styles
-components/   Navbar, wallet button, token selector, swap, wrap and chart UI
-lib/          Formatting, market data, prices, charts, tokens and wagmi configuration
-```
+
+GitHub Actions runs these checks on pushes to `main` and pull requests targeting `main`.
+
+## Architecture overview
+
+- `app/` contains the App Router pages and market/search API routes.
+- `components/` contains the landing experience, wallet UI, market views, swap flow, wrap flow, and portfolio page.
+- `lib/` contains wagmi configuration, price and market data helpers, token metadata, formatting, and pure wallet/swap utilities.
+- `tests/` contains focused tests for wallet connector/error mapping and swap math/transaction states.
+
+The frontend reads public market data from CoinGecko and Binance. Wallet balances, quotes, approvals, and swaps use the configured public RPCs and the connected wallet. Uniswap V3 calls are scoped to Base Sepolia.
+
+## Known limitations
+
+- This is a **testnet-only** project. Mainnet is not configured or supported.
+- Swaps currently support only WETH/USDC on Base Sepolia. Testnet pool liquidity and prices can be thin, volatile, or unavailable.
+- The portfolio currently shows native ETH and USDC balances on Base Sepolia; it does not yet include allocation charts or broader token discovery.
+- Transaction history is an empty state. A public RPC does not provide a complete address-wide transaction index; an indexer or explorer API integration is still needed.
+- Market prices come from external public services and may be delayed, rate-limited, or unavailable.
+
+## Progress
+
+- [x] **Step 1: Foundation.** Next.js app, design system, deployment, and Noise to Clarity landing page.
+- [x] **Step 2: Wallet connection.** EIP-6963 discovery, curated wallet choices, connection errors, and Sepolia/Base Sepolia network switching.
+- [x] **Step 3: Live markets.** CoinGecko market data, Binance price streams, search, watchlists, and charts.
+- [x] **Step 4: Swap experience.** Token selection, live and on-chain quotes, slippage, minimum received, and plain-English review.
+- [x] **Step 5a: Wrap and unwrap.** ETH/WETH transactions with wallet confirmation, receipt tracking, and explorer links.
+- [x] **Step 5b: Uniswap swaps.** On-chain WETH/USDC quotes, exact USDC approval, and SwapRouter02 execution on Base Sepolia.
+- [ ] **Step 6: Portfolio and activity.** ETH/USDC holdings and USD values are implemented; allocation visualization and indexed transaction history remain.
+- [x] **Step 7: Quality and documentation.** GitHub Actions CI, focused unit tests, setup guidance, and case study.
+
+## Case study
+
+Read [docs/case-study.md](./docs/case-study.md) for the product problem, design and technical decisions, implementation challenges, and next steps.
 
 ## Author
 
