@@ -13,7 +13,7 @@ Plainswap is a Web3 app that explains every swap in plain English: what you pay,
 - [x] **Step 1: Foundation.** Next.js app, design system, landing page and deployment on Vercel.
 - [x] **Step 2: Wallet connection.** Connect a browser wallet (MetaMask, Coinbase Wallet), show balance and address, switch networks, and handle rejected requests and wrong networks.
 - [ ] **Step 3: Live markets.** Real-time prices for major coins.
-- [ ] **Step 4: Swap screen.** Full swap UI with every state: loading, error and success.
+- [x] **Step 4: Swap screen.** Token pickers, live quotes, plain-English summary, balance check, review dialog and step-by-step progress. Every state is designed: disconnected, wrong network, loading, error, insufficient balance and success. Execution is simulated until Step 5.
 - [ ] **Step 5: Real testnet swaps.** Quotes, token approval and transaction tracking.
 - [ ] **Step 6: Portfolio and activity.** Holdings, allocation chart and transaction history.
 - [ ] **Step 7: Quality.** Tests, CI and a full design case study.
