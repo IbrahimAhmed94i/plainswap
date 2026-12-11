@@ -18,6 +18,10 @@ Plainswap is a testnet DeFi application that makes token swaps easier to underst
 - Portfolio view for native ETH and USDC balances on Base Sepolia.
 - Plain-English swap summaries and responsive dark UI.
 
+## 📚 Technical Q&A (For Recruiters & Engineers)
+
+Explore the architecture decisions, swap lifecycle, contract interactions, edge cases, and test coverage in the [Interview Preparation & Architecture Q&A](./docs/interview-qa.md).
+
 ## Screenshots
 
 <p align="center">
