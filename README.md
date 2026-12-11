@@ -1,5 +1,7 @@
 # Plainswap
 
+[![CI](https://github.com/IbrahimAhmed94i/plainswap/actions/workflows/ci.yml/badge.svg)](https://github.com/IbrahimAhmed94i/plainswap/actions/workflows/ci.yml)
+
 **Swap tokens without the confusion.**
 
 Plainswap is a testnet DeFi application that makes token swaps easier to understand. It combines live market data with on-chain quotes and explains what a swap is expected to cost and return before the user signs a transaction.
