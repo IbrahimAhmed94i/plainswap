@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { cloneElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { useMarkets } from "@/lib/markets";
 import type { MarketCoin } from "@/lib/marketTypes";
 import { formatToken, formatUsd } from "@/lib/format";
@@ -10,6 +10,7 @@ import { formatToken, formatUsd } from "@/lib/format";
 const HEADLINE = "Swap tokens without the confusion.";
 const INTRO_KEY = "plainswap_intro_seen";
 const SCRAMBLE_CHARACTERS = "0123456789abcdef!<>[]{}#$%";
+const TRANSLATOR_SAMPLE_QUOTE = "1,459.41";
 const STABLECOINS = new Set([
   "AUSD", "BUSD", "CRVUSD", "DAI", "DOLA", "FDUSD", "FRAX", "GHO", "LUSD",
   "PYUSD", "SUSD", "TUSD", "USDB", "USDC", "USDD", "USDE", "USDF", "USD0",
@@ -17,7 +18,11 @@ const STABLECOINS = new Set([
 ]);
 const TRANSLATIONS = [
   { field: "amountIn", raw: "1000000000000000000", plain: "You pay 1 ETH." },
-  { field: "amountOutMinimum", raw: "1452116000", plain: "You get at least 1,452.11 USDC." },
+  {
+    field: "amountOutMinimum",
+    raw: "1452116000",
+    plain: `At a sample quote of ${TRANSLATOR_SAMPLE_QUOTE} USDC, you get at least 1,452.11 USDC.`,
+  },
   { field: "fee", raw: "3000", plain: "The pool charges a 0.3% fee." },
   { field: "deadline", raw: "1765400000", plain: "If it is not done in 20 minutes, it is cancelled." },
   { field: "priceImpact", raw: "0.04%", plain: "Your trade moves the price by just 0.04%." },
@@ -178,7 +183,8 @@ function useRevealInView() {
 
 function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[number] & { index: number }) {
   const { rowRef, entered } = useRevealInView();
-  const [visibleText, setVisibleText] = useState("");
+  const [scrambledText, setScrambledText] = useState("");
+  const [resolved, setResolved] = useState(false);
 
   useEffect(() => {
     if (!entered) return;
@@ -187,19 +193,24 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
     let frame = 0;
     const timer = setTimeout(() => {
       if (media.matches) {
-        setVisibleText(plain);
+        setResolved(true);
         return;
       }
 
+      setScrambledText(scrambleText(plain, 0));
       const start = performance.now();
       let lastUpdate = 0;
       const animate = (now: number) => {
+        const progress = Math.min(1, (now - start) / 420);
+        if (progress === 1) {
+          setResolved(true);
+          return;
+        }
         if (now - lastUpdate >= 38) {
           lastUpdate = now;
-          setVisibleText(scrambleText(plain, Math.min(1, (now - start) / 420)));
+          setScrambledText(scrambleText(plain, progress));
         }
-        if (now - start < 420) frame = requestAnimationFrame(animate);
-        else setVisibleText(plain);
+        frame = requestAnimationFrame(animate);
       };
       frame = requestAnimationFrame(animate);
     }, delay);
@@ -207,7 +218,7 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
       if (!media.matches) return;
       clearTimeout(timer);
       cancelAnimationFrame(frame);
-      setVisibleText(plain);
+      setResolved(true);
     };
     media.addEventListener("change", finish);
     return () => {
@@ -218,11 +229,11 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
   }, [entered, index, plain]);
 
   return (
-    <div className={`home-translation-row${visibleText ? " is-visible" : ""}`} ref={rowRef}>
+    <div className={`home-translation-row${resolved || scrambledText ? " is-visible" : ""}`} ref={rowRef}>
       <code className="home-translation-raw">{field}: {raw}</code>
       <p className="home-translation-plain">
         <span className="sr-only">{plain}</span>
-        <span aria-hidden="true">{visibleText}</span>
+        <span aria-hidden="true">{resolved ? plain : scrambledText}</span>
       </p>
     </div>
   );
@@ -276,13 +287,13 @@ function MoversList({ title, coins, direction, isPending }: { title: string; coi
   );
 }
 
-export default function HomeExperience({ children }: { children: ReactNode }) {
+export default function HomeExperience({ children }: { children: ReactElement<{ "aria-label"?: string }> }) {
   const mainRef = useRef<HTMLElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const [introPlaying, setIntroPlaying] = useState(false);
   const [scrambledTitle, setScrambledTitle] = useState(HEADLINE);
   const [amount, setAmount] = useState("1");
-  const [typedSentence, setTypedSentence] = useState({ target: "", text: "" });
+  const [typedCharacters, setTypedCharacters] = useState(0);
   const { data: marketData, error: marketError, isPending } = useMarkets();
   const coins = useMemo(() => marketData ?? [], [marketData]);
   const [live, setLive] = useState<Record<string, LivePrice>>({});
@@ -380,11 +391,13 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
     let lastUpdate = 0;
     setIntroSeen();
     let started = 0;
+    let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
 
     const finish = () => {
       if (finished) return;
       finished = true;
       cancelAnimationFrame(frame);
+      clearTimeout(deadlineTimer);
       setIntroPlaying(false);
       setScrambledTitle(HEADLINE);
     };
@@ -401,6 +414,7 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
     const startIntro = () => {
       if (finished) return;
       started = performance.now();
+      deadlineTimer = setTimeout(finish, 2000);
       setIntroPlaying(true);
       setScrambledTitle(scrambleText(HEADLINE, 0));
       frame = requestAnimationFrame(animateTitle);
@@ -416,28 +430,26 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
     return () => {
       finished = true;
       cancelAnimationFrame(frame);
+      clearTimeout(deadlineTimer);
       document.removeEventListener("pointerdown", finish);
       document.removeEventListener("keydown", onKeyDown);
       media.removeEventListener("change", onMotionChange);
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!introPlaying) return;
-    const frame = requestAnimationFrame(() => {
-      const hero = heroRef.current;
-      const headline = hero?.querySelector<HTMLElement>(".home-title-stage");
-      if (!hero || !headline) return;
-      const target = headline.getBoundingClientRect();
-      const targetX = target.left + target.width / 2;
-      const targetY = target.top + target.height / 2;
-      hero.querySelectorAll<HTMLElement>(".home-noise-fragment").forEach((fragment) => {
-        const bounds = fragment.getBoundingClientRect();
-        fragment.style.setProperty("--target-x", `${targetX - (bounds.left + bounds.width / 2)}px`);
-        fragment.style.setProperty("--target-y", `${targetY - (bounds.top + bounds.height / 2)}px`);
-      });
+    const hero = heroRef.current;
+    const headline = hero?.querySelector<HTMLElement>(".home-title-stage");
+    if (!hero || !headline) return;
+    const target = headline.getBoundingClientRect();
+    const targetX = target.left + target.width / 2;
+    const targetY = target.top + target.height / 2;
+    hero.querySelectorAll<HTMLElement>(".home-noise-fragment").forEach((fragment) => {
+      const bounds = fragment.getBoundingClientRect();
+      fragment.style.setProperty("--target-x", `${targetX - (bounds.left + bounds.width / 2)}px`);
+      fragment.style.setProperty("--target-y", `${targetY - (bounds.top + bounds.height / 2)}px`);
     });
-    return () => cancelAnimationFrame(frame);
   }, [introPlaying]);
 
   const ethCoin = coins.find((coin) => coin.symbol.toUpperCase() === "ETH");
@@ -448,32 +460,52 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
   const sentence = outputAmount === null
     ? ""
     : `You pay ${formatToken(safeAmount)} ETH and get about ${formatToken(outputAmount)} USDC.`;
+  const sentenceRef = useRef(sentence);
+  useEffect(() => {
+    sentenceRef.current = sentence;
+  }, [sentence]);
   const fallbackSentence = marketError ? "Live estimate unavailable right now." : "Loading live ETH price…";
-  const visibleSentence = sentence
-    ? typedSentence.target === sentence ? typedSentence.text : ""
-    : fallbackSentence;
+  const visibleSentence = sentence ? sentence.slice(0, typedCharacters) : fallbackSentence;
+  const hasSentence = Boolean(sentence);
 
   useEffect(() => {
-    if (!sentence) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (media.matches) return;
-    let index = 0;
-    const timer = setInterval(() => {
-      index += 1;
-      setTypedSentence({ target: sentence, text: sentence.slice(0, index) });
-      if (index >= sentence.length) clearInterval(timer);
-    }, 22);
-    const onMotionChange = (event: MediaQueryListEvent) => {
-      if (!event.matches) return;
-      clearInterval(timer);
-      setTypedSentence({ target: sentence, text: sentence });
+    if (!hasSentence) return;
+    let frame = 0;
+    let completionTimer: ReturnType<typeof setTimeout>;
+    let startedAt = 0;
+    const finishTyping = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(completionTimer);
+      setTypedCharacters(Number.MAX_SAFE_INTEGER);
     };
+
+    const animate = (now: number) => {
+      if (!startedAt) startedAt = now;
+      const progress = Math.min(1, (now - startedAt) / 900);
+      setTypedCharacters(Math.ceil(sentenceRef.current.length * progress));
+      if (progress < 1) frame = requestAnimationFrame(animate);
+      else finishTyping();
+    };
+    const startTyping = () => {
+      cancelAnimationFrame(frame);
+      startedAt = 0;
+      completionTimer = setTimeout(finishTyping, 1200);
+      frame = requestAnimationFrame(animate);
+    };
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      if (event.matches) finishTyping();
+      else startTyping();
+    };
+
+    if (!media.matches) startTyping();
     media.addEventListener("change", onMotionChange);
     return () => {
-      clearInterval(timer);
+      cancelAnimationFrame(frame);
+      clearTimeout(completionTimer);
       media.removeEventListener("change", onMotionChange);
     };
-  }, [sentence]);
+  }, [hasSentence]);
 
   const topCoins = useMemo(() => coins.filter((coin) => !isStablecoin(coin)), [coins]);
   const gainers = useMemo(() => [...topCoins]
@@ -510,7 +542,7 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
         <div className="home-hero-copy home-reveal">
           <span className="pill home-kicker">Noise to Clarity</span>
           <div className="home-title-stage">
-            {children}
+            {cloneElement(children, { "aria-label": HEADLINE })}
             {introPlaying && <span className="home-scramble-overlay display" aria-hidden="true">{scrambledTitle}</span>}
           </div>
           <p className="muted home-hero-description">
@@ -549,11 +581,10 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
           <p className="home-live-rate">
             {ethPrice === null ? "Live ETH price loading" : `1 ETH ≈ ${formatUsd(ethPrice)}`}
           </p>
-          <p className="home-demo-summary" id="home-demo-summary">
+          <div className="home-demo-summary" id="home-demo-summary" role="note" aria-label={sentence || fallbackSentence}>
             <span className="home-demo-summary-motion" aria-hidden="true">{visibleSentence}</span>
             <span className="home-demo-summary-reduced" aria-hidden="true">{sentence || fallbackSentence}</span>
-            <span className="sr-only">{sentence || fallbackSentence}</span>
-          </p>
+          </div>
           <Link href="/swap" className="btn btn-primary home-demo-button">Try the real swap</Link>
         </article>
 
@@ -568,7 +599,7 @@ export default function HomeExperience({ children }: { children: ReactNode }) {
 
       <section className="home-section home-translator home-reveal">
         <header className="home-section-heading">
-          <span className="home-section-label">Example transaction</span>
+          <span className="home-section-label">Static example transaction</span>
           <h2>Other apps show you this. Plainswap tells you this.</h2>
         </header>
         <div className="home-translation-table">
