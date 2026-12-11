@@ -1,6 +1,16 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useAccount, useBalance, useConnect, useGasPrice, usePublicClient, useSwitchChain } from "wagmi";
+import {
+  useAccount,
+  useBalance,
+  useConnect,
+  useGasPrice,
+  usePublicClient,
+  useReadContract,
+  useSwitchChain,
+  useWaitForTransactionReceipt,
+  useWriteContract,
+} from "wagmi";
 import { formatUnits, parseUnits } from "viem";
 import { config } from "@/lib/wagmi";
 import { TOKENS } from "@/lib/tokens";
@@ -10,13 +20,36 @@ import TokenSelector, { type SelectableToken } from "@/components/TokenSelector"
 import { useMarkets } from "@/lib/markets";
 
 const FEE = 0.003;
-const SLIPPAGE = 0.005;
 const GAS_UNITS = BigInt(150000);
 const BASE_SEPOLIA_ID = 84532;
 const WETH_ADDRESS = "0x4200000000000000000000000000000000000006";
 const USDC_ADDRESS = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
 const QUOTER_V2_ADDRESS = "0xC5290058841028F1614F3A6F0F5816cAd0df5E27";
+const SWAP_ROUTER_ADDRESS = "0x94cC0AaC535CCDB3C01d6787D6413C739ae12bc4";
 const POOL_FEE = 3000;
+
+const ERC20_APPROVAL_ABI = [
+  {
+    type: "function",
+    name: "allowance",
+    stateMutability: "view",
+    inputs: [
+      { name: "owner", type: "address" },
+      { name: "spender", type: "address" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "approve",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "spender", type: "address" },
+      { name: "value", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
 
 const QUOTER_V2_ABI = [
   {
@@ -68,6 +101,34 @@ export default function SwapCard() {
   const { prices, status, retry } = usePrices();
   const { data: marketCoins = [], isPending: marketCoinsLoading } = useMarkets();
   const publicClient = usePublicClient({ chainId: BASE_SEPOLIA_ID });
+  const {
+    data: usdcAllowance,
+    isPending: isAllowancePending,
+    refetch: refetchUsdcAllowance,
+  } = useReadContract({
+    address: USDC_ADDRESS,
+    abi: ERC20_APPROVAL_ABI,
+    functionName: "allowance",
+    args: address ? [address, SWAP_ROUTER_ADDRESS] : undefined,
+    chainId: BASE_SEPOLIA_ID,
+    query: { enabled: Boolean(address && chain?.id === BASE_SEPOLIA_ID) },
+  });
+  const {
+    writeContract: writeApproval,
+    data: approvalHash,
+    error: approvalError,
+    isPending: isApprovalPending,
+    reset: resetApproval,
+  } = useWriteContract();
+  const {
+    error: approvalReceiptError,
+    isLoading: isApprovalConfirming,
+    isSuccess: isApprovalConfirmed,
+  } = useWaitForTransactionReceipt({
+    chainId: BASE_SEPOLIA_ID,
+    hash: approvalHash,
+    query: { enabled: Boolean(approvalHash) },
+  });
 
   const [fromKey, setFromKey] = useState("ETH");
   const [toKey, setToKey] = useState("USDC");
@@ -77,6 +138,12 @@ export default function SwapCard() {
   const [step, setStep] = useState(0);
   const [quoteRetry, setQuoteRetry] = useState(0);
   const [onChainQuote, setOnChainQuote] = useState<OnChainQuote | null>(null);
+  const [slippageSelection, setSlippageSelection] = useState("0.5");
+  const [customSlippage, setCustomSlippage] = useState("0.75");
+
+  useEffect(() => {
+    if (isApprovalConfirmed) void refetchUsdcAllowance();
+  }, [isApprovalConfirmed, refetchUsdcAllowance]);
 
   const selectorTokens = useMemo(() => {
     const firstCoinBySymbol = new Map<string, (typeof marketCoins)[number]>();
@@ -120,6 +187,25 @@ export default function SwapCard() {
   const unsupportedToken = !selectedFrom.availableOnTestnet || !selectedTo.availableOnTestnet;
 
   const amt = parseFloat(amount) || 0;
+  const isUsdcEthPair = from === "USDC" && to === "ETH";
+  const isUsdcApprovalRoute = isUsdcEthPair && chain?.id === BASE_SEPOLIA_ID;
+  const usdcHasValidPrecision = (amount.split(".")[1]?.length ?? 0) <= 6;
+  const approvalAmount = isUsdcApprovalRoute && amt > 0 && usdcHasValidPrecision
+    ? parseUnits(amount, 6)
+    : undefined;
+  const allowanceSufficient = approvalAmount !== undefined &&
+    usdcAllowance !== undefined &&
+    usdcAllowance >= approvalAmount;
+  const approvalInProgress = isApprovalPending || isApprovalConfirming;
+  const approvalStatus = allowanceSufficient
+    ? "Approved"
+    : approvalInProgress
+      ? "Approving…"
+      : approvalReceiptError || approvalError
+        ? "Approval failed"
+        : isAllowancePending
+          ? "Checking approval…"
+          : "Needs Approval";
   const isEthUsdcPair = (from === "ETH" && to === "USDC") || (from === "USDC" && to === "ETH");
   const quoteAmountKey = `${chain?.id ?? "no-chain"}:${from}:${to}:${amount}:${quoteRetry}`;
 
@@ -172,12 +258,23 @@ export default function SwapCard() {
   const pIn = selectedFrom.availableOnTestnet ? prices[from] : 0;
   const pOut = selectedTo.availableOnTestnet ? prices[to] : 0;
   const out = !unsupportedToken && pIn && pOut ? ((amt * pIn) / pOut) * (1 - FEE) : 0;
-  const minOut = out * (1 - SLIPPAGE);
   const matchingOnChainQuote = onChainQuote?.key === quoteAmountKey ? onChainQuote : null;
   const actualOutDecimals = to === "ETH" ? 18 : 6;
   const actualOut = matchingOnChainQuote?.status === "ready"
     ? Number(formatUnits(matchingOnChainQuote.amountOut, actualOutDecimals))
     : null;
+  const slippageInput = slippageSelection === "custom" ? customSlippage : slippageSelection;
+  const slippagePercent = Number(slippageInput);
+  const slippageValid = Number.isFinite(slippagePercent) && slippagePercent >= 0.01 && slippagePercent <= 50;
+  const slippageBps = slippageValid ? Math.round(slippagePercent * 100) : 0;
+  const minimumOutRaw = slippageValid && matchingOnChainQuote?.status === "ready"
+    ? matchingOnChainQuote.amountOut * BigInt(10000 - slippageBps) / BigInt(10000)
+    : null;
+  const minimumReceived = !slippageValid
+    ? null
+    : isEthUsdcPair && chain?.id === BASE_SEPOLIA_ID
+      ? minimumOutRaw === null ? null : Number(formatUnits(minimumOutRaw, actualOutDecimals))
+      : out * (1 - slippagePercent / 100);
   const actualSwapPrice = actualOut !== null && amt > 0
     ? actualOut / amt
     : null;
@@ -186,7 +283,7 @@ export default function SwapCard() {
   const insufficient = fromKey === "ETH" && ethBal !== null && amt > ethBal;
   const feeEth = gasPrice ? Number(formatUnits(gasPrice * GAS_UNITS, 18)) : null;
   const needsApproval = fromKey !== "ETH";
-  const steps = needsApproval ? [`Approve ${from}`, "Swap"] : ["Swap"];
+  const steps = isUsdcEthPair ? ["Swap"] : needsApproval ? [`Approve ${from}`, "Swap"] : ["Swap"];
 
   useEffect(() => {
     if (phase !== "running") return;
@@ -223,6 +320,17 @@ export default function SwapCard() {
     }
     connect({ connector: connectors[0] });
   }
+  function approveUsdcExactAmount() {
+    if (!isUsdcApprovalRoute || approvalAmount === undefined || approvalInProgress) return;
+    resetApproval();
+    writeApproval({
+      address: USDC_ADDRESS,
+      abi: ERC20_APPROVAL_ABI,
+      functionName: "approve",
+      args: [SWAP_ROUTER_ADDRESS, approvalAmount],
+      chainId: BASE_SEPOLIA_ID,
+    });
+  }
   function reset() {
     setPhase("form");
     setStep(0);
@@ -239,6 +347,9 @@ export default function SwapCard() {
   } else if (!chain) {
     label = "Wrong network · Switch";
     action = () => switchChain({ chainId: config.chains[0].id });
+  } else if (isUsdcEthPair && chain.id !== BASE_SEPOLIA_ID) {
+    label = "Switch to Base Sepolia";
+    action = () => switchChain({ chainId: BASE_SEPOLIA_ID });
   } else if (unsupportedToken) {
     label = "Mainnet only · View only";
     disabled = true;
@@ -248,18 +359,31 @@ export default function SwapCard() {
   } else if (status === "loading") {
     label = "Loading prices…";
     disabled = true;
+  } else if (!slippageValid) {
+    label = "Check slippage tolerance";
+    disabled = true;
   } else if (amt <= 0) {
     label = "Enter an amount";
     disabled = true;
   } else if (insufficient) {
     label = "Not enough ETH";
     disabled = true;
+  } else if (isUsdcApprovalRoute && !allowanceSufficient) {
+    label = approvalInProgress
+      ? "Approving…"
+      : isAllowancePending
+        ? "Checking approval…"
+        : "Needs Approval";
+    disabled = approvalInProgress || isAllowancePending || approvalAmount === undefined;
+    action = approveUsdcExactAmount;
   }
 
   const box: React.CSSProperties = { background: "var(--raised)", border: "1px solid var(--border)", borderRadius: 16, padding: 16 };
   const tokenBalances = { ETH: ethBal };
 
-  const summary = `You pay ${formatToken(amt)} ${from} and get about ${formatToken(out)} ${to}. You will get at least ${formatToken(minOut)} ${to}, even if the price moves ${SLIPPAGE * 100}%.`;
+  const summary = minimumReceived === null
+    ? `You pay ${formatToken(amt)} ${from}. The minimum received is waiting for the on-chain quote.`
+    : `You pay ${formatToken(amt)} ${from} and get about ${formatToken(actualOut ?? out)} ${to}. You will get at least ${formatToken(minimumReceived)} ${to}, with ${slippagePercent}% slippage tolerance.`;
 
   return (
     <div style={{ maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -359,6 +483,96 @@ export default function SwapCard() {
           </div>
         )}
 
+        <fieldset style={{ ...box, display: "flex", flexDirection: "column", gap: 10, margin: 0 }}>
+          <legend className="muted" style={{ padding: "0 6px", fontSize: 13 }}>Slippage tolerance</legend>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {["0.1", "0.5", "1"].map((value) => (
+              <button
+                type="button"
+                key={value}
+                className={`btn${slippageSelection === value ? " market-filter is-active" : ""}`}
+                aria-pressed={slippageSelection === value}
+                onClick={() => setSlippageSelection(value)}
+                style={{ height: 36, padding: "0 14px", fontSize: 13 }}
+              >
+                {value}%
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`btn${slippageSelection === "custom" ? " market-filter is-active" : ""}`}
+              aria-pressed={slippageSelection === "custom"}
+              onClick={() => setSlippageSelection("custom")}
+              style={{ height: 36, padding: "0 14px", fontSize: 13 }}
+            >
+              Custom
+            </button>
+            {slippageSelection === "custom" && (
+              <label className="mono" style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--text)", fontSize: 13 }}>
+                <span className="sr-only">Custom slippage percentage, 0.01 to 50</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  max="50"
+                  step="0.01"
+                  value={customSlippage}
+                  aria-invalid={!slippageValid}
+                  onChange={(event) => setCustomSlippage(event.target.value)}
+                  style={{ width: 76, height: 36, padding: "0 8px", border: "1px solid var(--border)", borderRadius: 8, background: "var(--surface)", color: "var(--text)", font: "inherit" }}
+                />
+                %
+              </label>
+            )}
+          </div>
+          {!slippageValid && (
+            <span role="alert" style={{ color: "var(--down)", fontSize: 12 }}>
+              Enter a slippage tolerance from 0.01% to 50%.
+            </span>
+          )}
+          <Row
+            label="Minimum Received"
+            value={minimumReceived !== null
+              ? `${formatToken(minimumReceived)} ${to}`
+              : matchingOnChainQuote?.status === "error"
+                ? "On-chain quote unavailable"
+                : isEthUsdcPair && chain?.id === BASE_SEPOLIA_ID
+                  ? "Waiting for on-chain quote…"
+                  : "—"}
+          />
+        </fieldset>
+
+        {isUsdcEthPair && (
+          <div style={{ ...box, display: "flex", flexDirection: "column", gap: 10 }}>
+            <Row label="Token approval" value={isUsdcApprovalRoute ? approvalStatus : "Base Sepolia required"} />
+            {isUsdcApprovalRoute && approvalAmount !== undefined && (
+              <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>
+                Approves exactly {amount} USDC for the Uniswap router. No unlimited allowance.
+              </p>
+            )}
+            {isUsdcApprovalRoute && amount && !usdcHasValidPrecision && (
+              <p role="alert" style={{ margin: 0, color: "var(--down)", fontSize: 12 }}>
+                USDC supports up to 6 decimal places.
+              </p>
+            )}
+            {!isUsdcApprovalRoute && (
+              <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>
+                The USDC/WETH route and its token approval are available on Base Sepolia.
+              </p>
+            )}
+            {isUsdcApprovalRoute && isApprovalConfirmed && !allowanceSufficient && (
+              <p className="muted" role="status" style={{ margin: 0, fontSize: 12 }}>
+                Approval confirmed. Refreshing allowance…
+              </p>
+            )}
+            {(approvalError || approvalReceiptError) && (
+              <p role="alert" style={{ margin: 0, color: "var(--down)", fontSize: 12, lineHeight: 1.5 }}>
+                {approvalError?.message ?? approvalReceiptError?.message ?? "USDC approval failed."}
+              </p>
+            )}
+          </div>
+        )}
+
         {status === "error" && (
           <div style={{ ...box, borderColor: "var(--down)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span style={{ color: "var(--down)", fontSize: 14 }}>Could not load prices.</span>
@@ -402,7 +616,14 @@ export default function SwapCard() {
                   )}
                   <Row label="Service fee (0.3%)" value={`${formatToken(amt * FEE)} ${from}`} />
                   <Row label="Network fee" value={feeEth !== null ? `≈ ${formatToken(feeEth)} ETH` : "—"} />
-                  <Row label="Minimum received" value={`${formatToken(minOut)} ${to}`} />
+                  <Row
+                    label="Minimum received"
+                    value={minimumReceived !== null
+                      ? `${formatToken(minimumReceived)} ${to}`
+                      : matchingOnChainQuote?.status === "error"
+                        ? "On-chain quote unavailable"
+                        : "Waiting for on-chain quote"}
+                  />
                 </div>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                   This is a simulation. Real on-chain swaps arrive in Step 5. Nothing is sent from your wallet.
