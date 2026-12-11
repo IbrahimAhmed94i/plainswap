@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Coin, fetchCoins, formatCompact, formatPrice } from "@/lib/coingecko";
+import { Coin, fetchCoins } from "@/lib/coingecko";
+import { formatUsd } from "@/lib/format";
 
 type Live = { price: number; change: number };
 
@@ -49,11 +50,11 @@ const Row = memo(function Row({ coin, live }: { coin: Coin; live?: Live }) {
           <span className="muted" style={{ textTransform: "uppercase", fontSize: 13 }}>{coin.symbol}</span>
         </div>
       </td>
-      <td className={`mono ${flash}`}>{formatPrice(price)}</td>
+      <td className={`mono ${flash}`}>{formatUsd(price)}</td>
       <td className="mono" style={{ color: up ? "var(--up)" : "var(--down)" }}>
         {up ? "▲" : "▼"} {Math.abs(change).toFixed(2)}%
       </td>
-      <td className="mono muted">{formatCompact(coin.market_cap)}</td>
+      <td className="mono muted">{formatUsd(coin.market_cap)}</td>
       <td>{spark && spark.length > 1 ? <Spark data={spark} up={trendUp} /> : null}</td>
     </tr>
   );

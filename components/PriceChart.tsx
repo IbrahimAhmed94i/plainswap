@@ -4,7 +4,7 @@ import type { UTCTimestamp } from "lightweight-charts";
 import { applyData, buildCharts, type Built } from "@/lib/chartSetup";
 import { INTERVALS, WS_HOSTS, fetchKlines, fetchStats, type Stats } from "@/lib/binance";
 import type { Candle } from "@/lib/indicators";
-import { formatCompact, formatPrice } from "@/lib/coingecko";
+import { formatUsd } from "@/lib/format";
 
 const TOGGLES = [
   { key: "sma", label: "MA 20", color: "#D4FF3F" },
@@ -129,14 +129,14 @@ export default function PriceChart({ symbol }: { symbol: string }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
         <div>
           <div className="display" style={{ fontSize: 24 }}>{symbol} / USDT</div>
-          <div className="mono" style={{ fontSize: 32 }}>{last ? formatPrice(last.close) : "—"}</div>
+          <div className="mono" style={{ fontSize: 32 }}>{last ? formatUsd(last.close) : "—"}</div>
         </div>
         {stats && (
           <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
             {stat("24h change", `${stats.changePct >= 0 ? "+" : ""}${stats.changePct.toFixed(2)}%`, stats.changePct >= 0 ? "var(--up)" : "var(--down)")}
-            {stat("24h high", formatPrice(stats.high))}
-            {stat("24h low", formatPrice(stats.low))}
-            {stat("24h volume", formatCompact(stats.quoteVolume))}
+            {stat("24h high", formatUsd(stats.high))}
+            {stat("24h low", formatUsd(stats.low))}
+            {stat("24h volume", formatUsd(stats.quoteVolume))}
           </div>
         )}
       </div>

@@ -5,17 +5,12 @@ import { formatUnits } from "viem";
 import { config } from "@/lib/wagmi";
 import { TOKENS } from "@/lib/tokens";
 import { usePrices } from "@/lib/prices";
+import { formatToken, formatUsd } from "@/lib/format";
+import TokenSelector from "@/components/TokenSelector";
 
 const FEE = 0.003;
 const SLIPPAGE = 0.005;
 const GAS_UNITS = BigInt(150000);
-
-function fmt(n: number): string {
-  if (!Number.isFinite(n)) return "0";
-  if (n >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  if (n >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
-  return String(Number(n.toPrecision(4)));
-}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -117,9 +112,9 @@ export default function SwapCard() {
   }
 
   const box: React.CSSProperties = { background: "var(--raised)", border: "1px solid var(--border)", borderRadius: 16, padding: 16 };
-  const select: React.CSSProperties = { height: 44, minWidth: 110, background: "var(--surface)" };
+  const tokenBalances = { ETH: ethBal };
 
-  const summary = `You pay ${fmt(amt)} ${from} and get about ${fmt(out)} ${to}. You will get at least ${fmt(minOut)} ${to}, even if the price moves ${SLIPPAGE * 100}%.`;
+  const summary = `You pay ${formatToken(amt)} ${from} and get about ${formatToken(out)} ${to}. You will get at least ${formatToken(minOut)} ${to}, even if the price moves ${SLIPPAGE * 100}%.`;
 
   return (
     <div style={{ maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -141,19 +136,17 @@ export default function SwapCard() {
               onChange={(e) => onAmount(e.target.value)}
               style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", color: "var(--text)", fontSize: 28 }}
             />
-            <select aria-label="Token to pay with" className="btn" style={select} value={from} onChange={(e) => pickFrom(e.target.value)}>
-              {TOKENS.map((t) => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
-            </select>
+            <TokenSelector value={TOKENS.find((token) => token.symbol === from)!} tokens={TOKENS} isConnected={isConnected} balances={tokenBalances} onChange={pickFrom} />
           </div>
           <div className="muted mono" style={{ fontSize: 13, marginTop: 8, display: "flex", justifyContent: "space-between" }}>
-            <span>{pIn ? `≈ $${fmt(amt * pIn)}` : "—"}</span>
+            <span>{pIn ? `≈ ${formatUsd(amt * pIn)}` : "—"}</span>
             {from === "ETH" && ethBal !== null && (
               <button
                 className="muted"
                 style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}
                 onClick={() => onAmount(String(Math.max(ethBal - (feeEth ?? 0) * 2, 0)))}
               >
-                Balance: {fmt(ethBal)} · Max
+                Balance: {formatToken(ethBal)} · Max
               </button>
             )}
           </div>
@@ -174,13 +167,11 @@ export default function SwapCard() {
           <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>You get (estimated)</div>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <div className="mono" style={{ flex: 1, minWidth: 0, fontSize: 28, color: amt > 0 ? "var(--text)" : "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {amt > 0 ? fmt(out) : "0"}
+              {amt > 0 ? formatToken(out) : "0"}
             </div>
-            <select aria-label="Token to receive" className="btn" style={select} value={to} onChange={(e) => pickTo(e.target.value)}>
-              {TOKENS.map((t) => <option key={t.symbol} value={t.symbol}>{t.symbol}</option>)}
-            </select>
+            <TokenSelector value={TOKENS.find((token) => token.symbol === to)!} tokens={TOKENS} isConnected={isConnected} balances={tokenBalances} onChange={pickTo} />
           </div>
-          <div className="muted mono" style={{ fontSize: 13, marginTop: 8 }}>{pOut ? `≈ $${fmt(out * pOut)}` : "—"}</div>
+          <div className="muted mono" style={{ fontSize: 13, marginTop: 8 }}>{pOut ? `≈ ${formatUsd(out * pOut)}` : "—"}</div>
         </div>
 
         {status === "error" && (
@@ -207,10 +198,10 @@ export default function SwapCard() {
                 <h2 className="display" style={{ margin: 0, fontSize: 22 }}>Review swap</h2>
                 <p style={{ margin: 0, lineHeight: 1.6 }}>{summary}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <Row label="Rate" value={`1 ${from} ≈ ${fmt(pIn / pOut)} ${to}`} />
-                  <Row label="Service fee (0.3%)" value={`${fmt(amt * FEE)} ${from}`} />
-                  <Row label="Network fee" value={feeEth !== null ? `≈ ${fmt(feeEth)} ETH` : "—"} />
-                  <Row label="Minimum received" value={`${fmt(minOut)} ${to}`} />
+                  <Row label="Rate" value={`1 ${from} ≈ ${formatToken(pIn / pOut)} ${to}`} />
+                  <Row label="Service fee (0.3%)" value={`${formatToken(amt * FEE)} ${from}`} />
+                  <Row label="Network fee" value={feeEth !== null ? `≈ ${formatToken(feeEth)} ETH` : "—"} />
+                  <Row label="Minimum received" value={`${formatToken(minOut)} ${to}`} />
                 </div>
                 <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                   This is a simulation. Real on-chain swaps arrive in Step 5. Nothing is sent from your wallet.
@@ -243,7 +234,7 @@ export default function SwapCard() {
               <>
                 <div style={{ width: 56, height: 56, borderRadius: "50%", background: "var(--up)", color: "var(--bg)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, alignSelf: "center" }}>✓</div>
                 <h2 className="display" style={{ margin: 0, fontSize: 22, textAlign: "center" }}>Swap complete</h2>
-                <p style={{ margin: 0, textAlign: "center", lineHeight: 1.6 }}>You swapped {fmt(amt)} {from} for about {fmt(out)} {to}.</p>
+                <p style={{ margin: 0, textAlign: "center", lineHeight: 1.6 }}>You swapped {formatToken(amt)} {from} for about {formatToken(out)} {to}.</p>
                 <p className="muted" style={{ margin: 0, fontSize: 13, textAlign: "center" }}>Simulation. No transaction was sent.</p>
                 <button className="btn btn-primary" onClick={reset}>Swap again</button>
               </>

@@ -11,10 +11,16 @@ Plainswap is a Web3 app that explains every swap in plain English: what you pay,
 ## Progress
 
 - [x] **Step 1: Foundation.** Next.js app, design system, landing page and deployment on Vercel.
+  - Built the responsive app shell, landing page, and shared design tokens for color, type and surfaces.
 - [x] **Step 2: Wallet connection.** Connect a browser wallet (MetaMask, Coinbase Wallet), show balance and address, switch networks, and handle rejected requests and wrong networks.
+  - Added wallet connection, native balance and address display, and Sepolia/Base Sepolia network switching.
 - [x] **Step 3: Live markets.** Real-time prices streamed from Binance, market data from CoinGecko, search, pagination and 7-day sparklines. Per-coin candlestick charts with live updates, MA, EMA, Bollinger Bands, volume, RSI and MACD.
+  - Added live prices from Binance WebSocket and CoinGecko market data, plus search, pagination and 7-day sparklines.
+  - Added price charts with live candles, moving averages, Bollinger Bands, volume, RSI and MACD.
 - [x] **Step 4: Swap screen.** Token pickers, live quotes, plain-English summary, balance check, review dialog and step-by-step progress. Every state is designed: disconnected, wrong network, loading, error, insufficient balance and success. Execution is simulated until Step 5.
+  - Built the swap card with token selection, live quotes, balance checks, plain-English summaries and review/progress dialogs.
 - [x] **Step 5a: First real on-chain transactions.** Wrap and unwrap ETH/WETH on Sepolia and Base Sepolia with wallet confirmation, receipt tracking, explorer links and handling for rejected, failed and reverted transactions.
+  - Built the wrap card for real ETH/WETH deposits and withdrawals with receipt status and explorer links.
 - [ ] **Step 5b: Uniswap swaps.** On-chain quotes, token approval and swaps on Base Sepolia, once a pool with liquidity is verified.
 - [ ] **Step 6: Portfolio and activity.** Holdings, allocation chart and transaction history.
 - [ ] **Step 7: Quality.** Tests, CI and a full design case study.
@@ -50,9 +56,9 @@ Open http://localhost:3000. To connect a wallet, install the MetaMask browser ex
 ## Project structure
 
 ```
-app/          Pages: home, markets, portfolio, swap
-components/   Navbar, wallet button and providers
-lib/          wagmi configuration (chains and connectors)
+app/          Pages: home, markets, portfolio, swap; shared styles
+components/   Navbar, wallet button, token selector, swap, wrap and chart UI
+lib/          Formatting, market data, prices, charts, tokens and wagmi configuration
 ```
 
 ## Author

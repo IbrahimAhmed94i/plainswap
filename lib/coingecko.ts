@@ -16,13 +16,3 @@ export async function fetchCoins(page: number, perPage = 100): Promise<Coin[]> {
   if (!res.ok) throw new Error(res.status === 429 ? "rate" : "failed");
   return res.json();
 }
-
-export function formatPrice(n: number): string {
-  if (n >= 1) return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
-  if (n >= 0.01) return "$" + n.toFixed(4);
-  return "$" + n.toPrecision(4);
-}
-
-export function formatCompact(n: number): string {
-  return new Intl.NumberFormat("en-US", { notation: "compact", style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
-}

@@ -15,13 +15,15 @@ export function Logo() {
 
 export default function Navbar() {
   return (
-    <nav className="container" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 16, paddingTop: 24, paddingBottom: 24 }}>
-      <Logo />
-      <div style={{ display: "flex", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
+    <nav className="container navbar">
+      <div className="navbar-main">
+        <Logo />
+        <WalletButton />
+      </div>
+      <div className="navbar-links">
         <Link href="/markets">Markets</Link>
         <Link href="/portfolio">Portfolio</Link>
         <Link href="/swap">Swap</Link>
-        <WalletButton />
       </div>
     </nav>
   );

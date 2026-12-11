@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAccount, useBalance, useReadContract, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { formatUnits, parseAbi, parseEther } from "viem";
 import { config } from "@/lib/wagmi";
+import { formatToken } from "@/lib/format";
 
 const WETH: Record<number, `0x${string}`> = {
   11155111: "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
@@ -14,8 +15,6 @@ const ABI = parseAbi([
   "function withdraw(uint256 wad)",
   "function balanceOf(address owner) view returns (uint256)",
 ]);
-
-const fmt = (n: number) => (n >= 1 ? n.toLocaleString("en-US", { maximumFractionDigits: 4 }) : String(Number(n.toPrecision(4))));
 
 export default function WrapCard() {
   const { address, chain, isConnected } = useAccount();
@@ -146,14 +145,14 @@ export default function WrapCard() {
               style={{ background: "none", border: 0, cursor: "pointer", font: "inherit", fontSize: 13, marginTop: 8, padding: 0 }}
               onClick={() => onAmount(String(mode === "wrap" ? Math.max(available - 0.002, 0) : available))}
             >
-              Balance: {fmt(available)} {from} · Max
+              Balance: {formatToken(available)} {from} · Max
             </button>
           )}
         </div>
 
         <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
           {amt > 0
-            ? `You send ${fmt(amt)} ${from} and get exactly ${fmt(amt)} ${to}. The only extra cost is the network fee.`
+            ? `You send ${formatToken(amt)} ${from} and get exactly ${formatToken(amt)} ${to}. The only extra cost is the network fee.`
             : "WETH is ETH wrapped as a token so apps like Uniswap can trade it. It is always 1:1 and you can unwrap anytime."}
         </p>
 
