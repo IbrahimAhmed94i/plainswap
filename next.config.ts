@@ -4,6 +4,12 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "assets.coingecko.com" },
+      { protocol: "https", hostname: "coin-images.coingecko.com" },
+    ],
+  },
 };
 
 export default nextConfig;

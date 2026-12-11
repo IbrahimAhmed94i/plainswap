@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAccount, useBalance, useConnect, useGasPrice, useSwitchChain } from "wagmi";
 import { formatUnits } from "viem";
 import { config } from "@/lib/wagmi";
 import { TOKENS } from "@/lib/tokens";
 import { usePrices } from "@/lib/prices";
 import { formatToken, formatUsd } from "@/lib/format";
-import TokenSelector from "@/components/TokenSelector";
+import TokenSelector, { type SelectableToken } from "@/components/TokenSelector";
+import { useMarkets } from "@/lib/markets";
 
 const FEE = 0.003;
 const SLIPPAGE = 0.005;
@@ -28,23 +29,65 @@ export default function SwapCard() {
   const { data: balance } = useBalance({ address, query: { enabled: !!address && !!chain } });
   const { data: gasPrice } = useGasPrice({ query: { enabled: !!chain } });
   const { prices, status, retry } = usePrices();
+  const { data: marketCoins = [], isPending: marketCoinsLoading } = useMarkets();
 
-  const [from, setFrom] = useState("ETH");
-  const [to, setTo] = useState("USDC");
+  const [fromKey, setFromKey] = useState("ETH");
+  const [toKey, setToKey] = useState("USDC");
   const [amount, setAmount] = useState("");
   const [flips, setFlips] = useState(0);
   const [phase, setPhase] = useState<"form" | "review" | "running" | "done">("form");
   const [step, setStep] = useState(0);
 
+  const selectorTokens = useMemo(() => {
+    const firstCoinBySymbol = new Map<string, (typeof marketCoins)[number]>();
+    for (const coin of marketCoins) {
+      const symbol = coin.symbol.toUpperCase();
+      if (!firstCoinBySymbol.has(symbol)) firstCoinBySymbol.set(symbol, coin);
+    }
+
+    const availableTokens: SelectableToken[] = TOKENS.map((token) => {
+      const marketCoin = firstCoinBySymbol.get(token.symbol);
+      return {
+        key: token.symbol,
+        symbol: token.symbol,
+        name: marketCoin?.name ?? token.name,
+        color: token.color,
+        image: marketCoin?.image,
+        availableOnTestnet: true,
+      };
+    });
+    const primaryCoinIds = new Set([...firstCoinBySymbol.values()].map((coin) => coin.id));
+    const viewOnlyTokens: SelectableToken[] = marketCoins
+      .filter((coin) => {
+        const available = TOKENS.some((token) => token.symbol === coin.symbol.toUpperCase());
+        return !available || !primaryCoinIds.has(coin.id);
+      })
+      .map((coin) => ({
+        key: coin.id,
+        symbol: coin.symbol.toUpperCase(),
+        name: coin.name,
+        color: "#59616C",
+        image: coin.image,
+        availableOnTestnet: false,
+      }));
+
+    return [...availableTokens, ...viewOnlyTokens];
+  }, [marketCoins]);
+  const selectedFrom = selectorTokens.find((token) => token.key === fromKey) ?? selectorTokens[0];
+  const selectedTo = selectorTokens.find((token) => token.key === toKey) ?? selectorTokens[1];
+  const from = selectedFrom.symbol;
+  const to = selectedTo.symbol;
+  const unsupportedToken = !selectedFrom.availableOnTestnet || !selectedTo.availableOnTestnet;
+
   const amt = parseFloat(amount) || 0;
-  const pIn = prices[from];
-  const pOut = prices[to];
-  const out = pIn && pOut ? ((amt * pIn) / pOut) * (1 - FEE) : 0;
+  const pIn = selectedFrom.availableOnTestnet ? prices[from] : 0;
+  const pOut = selectedTo.availableOnTestnet ? prices[to] : 0;
+  const out = !unsupportedToken && pIn && pOut ? ((amt * pIn) / pOut) * (1 - FEE) : 0;
   const minOut = out * (1 - SLIPPAGE);
   const ethBal = balance ? Number(formatUnits(balance.value, balance.decimals)) : null;
-  const insufficient = from === "ETH" && ethBal !== null && amt > ethBal;
+  const insufficient = fromKey === "ETH" && ethBal !== null && amt > ethBal;
   const feeEth = gasPrice ? Number(formatUnits(gasPrice * GAS_UNITS, 18)) : null;
-  const needsApproval = from !== "ETH";
+  const needsApproval = fromKey !== "ETH";
   const steps = needsApproval ? [`Approve ${from}`, "Swap"] : ["Swap"];
 
   useEffect(() => {
@@ -61,17 +104,17 @@ export default function SwapCard() {
     const clean = v.replace(",", ".");
     if (/^\d*\.?\d{0,8}$/.test(clean)) setAmount(clean);
   }
-  function pickFrom(sym: string) {
-    if (sym === to) setTo(from);
-    setFrom(sym);
+  function pickFrom(key: string) {
+    if (key === toKey) setToKey(fromKey);
+    setFromKey(key);
   }
-  function pickTo(sym: string) {
-    if (sym === from) setFrom(to);
-    setTo(sym);
+  function pickTo(key: string) {
+    if (key === fromKey) setFromKey(toKey);
+    setToKey(key);
   }
   function flip() {
-    setFrom(to);
-    setTo(from);
+    setFromKey(toKey);
+    setToKey(fromKey);
     setFlips((n) => n + 1);
   }
   function handleConnect() {
@@ -97,6 +140,9 @@ export default function SwapCard() {
   } else if (!chain) {
     label = "Wrong network · Switch";
     action = () => switchChain({ chainId: config.chains[0].id });
+  } else if (unsupportedToken) {
+    label = "Mainnet only · View only";
+    disabled = true;
   } else if (status === "error") {
     label = "Prices unavailable";
     disabled = true;
@@ -136,11 +182,11 @@ export default function SwapCard() {
               onChange={(e) => onAmount(e.target.value)}
               style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", color: "var(--text)", fontSize: 28 }}
             />
-            <TokenSelector value={TOKENS.find((token) => token.symbol === from)!} tokens={TOKENS} isConnected={isConnected} balances={tokenBalances} onChange={pickFrom} />
+            <TokenSelector value={selectedFrom} tokens={selectorTokens} isConnected={isConnected} isLoadingTokens={marketCoinsLoading} balances={tokenBalances} onChange={pickFrom} />
           </div>
           <div className="muted mono" style={{ fontSize: 13, marginTop: 8, display: "flex", justifyContent: "space-between" }}>
-            <span>{pIn ? `≈ ${formatUsd(amt * pIn)}` : "—"}</span>
-            {from === "ETH" && ethBal !== null && (
+            <span>{!unsupportedToken && pIn ? `≈ ${formatUsd(amt * pIn)}` : "—"}</span>
+            {fromKey === "ETH" && ethBal !== null && (
               <button
                 className="muted"
                 style={{ background: "none", border: 0, cursor: "pointer", font: "inherit" }}
@@ -166,12 +212,16 @@ export default function SwapCard() {
         <div style={box}>
           <div className="muted" style={{ fontSize: 13, marginBottom: 8 }}>You get (estimated)</div>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <div className="mono" style={{ flex: 1, minWidth: 0, fontSize: 28, color: amt > 0 ? "var(--text)" : "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {amt > 0 ? formatToken(out) : "0"}
-            </div>
-            <TokenSelector value={TOKENS.find((token) => token.symbol === to)!} tokens={TOKENS} isConnected={isConnected} balances={tokenBalances} onChange={pickTo} />
+            {unsupportedToken ? (
+              <p className="token-unavailable-note">This coin is mainnet-only, so it has no testnet quote.</p>
+            ) : (
+              <div className="mono" style={{ flex: 1, minWidth: 0, fontSize: 28, color: amt > 0 ? "var(--text)" : "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {amt > 0 ? formatToken(out) : "0"}
+              </div>
+            )}
+            <TokenSelector value={selectedTo} tokens={selectorTokens} isConnected={isConnected} isLoadingTokens={marketCoinsLoading} balances={tokenBalances} onChange={pickTo} />
           </div>
-          <div className="muted mono" style={{ fontSize: 13, marginTop: 8 }}>{pOut ? `≈ ${formatUsd(out * pOut)}` : "—"}</div>
+          <div className="muted mono" style={{ fontSize: 13, marginTop: 8 }}>{!unsupportedToken && pOut ? `≈ ${formatUsd(out * pOut)}` : "—"}</div>
         </div>
 
         {status === "error" && (

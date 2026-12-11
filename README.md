@@ -17,6 +17,7 @@ Plainswap is a Web3 app that explains every swap in plain English: what you pay,
 - [x] **Step 3: Live markets.** Real-time prices streamed from Binance, market data from CoinGecko, search, pagination and 7-day sparklines. Per-coin candlestick charts with live updates, MA, EMA, Bollinger Bands, volume, RSI and MACD.
   - Added live prices from Binance WebSocket and CoinGecko market data, plus search, pagination and 7-day sparklines.
   - Added price charts with live candles, moving averages, Bollinger Bands, volume, RSI and MACD.
+  - Upgraded Markets with the top 500 coins, fast search, sortable filters, saved watchlists, mobile cards and live price flashes.
 - [x] **Step 4: Swap screen.** Token pickers, live quotes, plain-English summary, balance check, review dialog and step-by-step progress. Every state is designed: disconnected, wrong network, loading, error, insufficient balance and success. Execution is simulated until Step 5.
   - Built the swap card with token selection, live quotes, balance checks, plain-English summaries and review/progress dialogs.
 - [x] **Step 5a: First real on-chain transactions.** Wrap and unwrap ETH/WETH on Sepolia and Base Sepolia with wallet confirmation, receipt tracking, explorer links and handling for rejected, failed and reverted transactions.
@@ -56,7 +57,7 @@ Open http://localhost:3000. To connect a wallet, install the MetaMask browser ex
 ## Project structure
 
 ```
-app/          Pages: home, markets, portfolio, swap; shared styles
+app/          Pages: home, markets, portfolio, swap; cached markets and search API routes; shared styles
 components/   Navbar, wallet button, token selector, swap, wrap and chart UI
 lib/          Formatting, market data, prices, charts, tokens and wagmi configuration
 ```

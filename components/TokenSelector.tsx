@@ -1,26 +1,47 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatToken } from "@/lib/format";
-import type { Token } from "@/lib/tokens";
 
-type Props = {
-  value: Token;
-  tokens: Token[];
-  isConnected: boolean;
-  balances: Partial<Record<string, number | null>>;
-  onChange: (symbol: string) => void;
+export type SelectableToken = {
+  key: string;
+  symbol: string;
+  name: string;
+  color: string;
+  image?: string;
+  availableOnTestnet: boolean;
 };
 
-function TokenLogo({ token }: { token: Token }) {
+type Props = {
+  value: SelectableToken;
+  tokens: SelectableToken[];
+  isConnected: boolean;
+  isLoadingTokens: boolean;
+  balances: Partial<Record<string, number | null>>;
+  onChange: (key: string) => void;
+};
+
+function TokenLogo({ token }: { token: SelectableToken }) {
+  const [failedImage, setFailedImage] = useState("");
+
   return (
     <span className="token-logo" style={{ background: token.color }} aria-hidden="true">
-      {token.symbol.charAt(0)}
+      <span>{token.symbol.charAt(0).toUpperCase()}</span>
+      {token.image && failedImage !== token.image && (
+        <Image
+          src={token.image}
+          alt=""
+          width={36}
+          height={36}
+          onError={() => setFailedImage(token.image ?? "")}
+        />
+      )}
     </span>
   );
 }
 
-export default function TokenSelector({ value, tokens, isConnected, balances, onChange }: Props) {
+export default function TokenSelector({ value, tokens, isConnected, isLoadingTokens, balances, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -33,6 +54,8 @@ export default function TokenSelector({ value, tokens, isConnected, balances, on
       token.symbol.toLowerCase().includes(search) || token.name.toLowerCase().includes(search),
     );
   }, [query, tokens]);
+  const availableTokens = filteredTokens.filter((token) => token.availableOnTestnet);
+  const viewOnlyTokens = filteredTokens.filter((token) => !token.availableOnTestnet);
 
   useEffect(() => {
     if (!open) return;
@@ -57,6 +80,33 @@ export default function TokenSelector({ value, tokens, isConnected, balances, on
   function close() {
     setOpen(false);
     setQuery("");
+  }
+
+  function renderToken(token: SelectableToken) {
+    const balance = balances[token.symbol];
+    return (
+      <button
+        type="button"
+        className={`token-row${token.availableOnTestnet ? "" : " is-view-only"}`}
+        key={token.key}
+        onClick={() => {
+          onChange(token.key);
+          close();
+        }}
+      >
+        <TokenLogo token={token} />
+        <span className="token-row-name">
+          <span>{token.name}</span>
+          <span className="muted">{token.symbol}</span>
+          {!token.availableOnTestnet && <span className="token-mainnet-label">Mainnet only</span>}
+        </span>
+        {isConnected && (
+          <span className="token-row-balance mono">
+            {balance == null ? "—" : formatToken(balance)}
+          </span>
+        )}
+      </button>
+    );
   }
 
   return (
@@ -100,32 +150,21 @@ export default function TokenSelector({ value, tokens, isConnected, balances, on
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <div className="token-list" aria-label="Tokens">
-              {filteredTokens.map((token) => (
-                <button
-                  type="button"
-                  className="token-row"
-                  key={token.symbol}
-                  onClick={() => {
-                    onChange(token.symbol);
-                    close();
-                  }}
-                >
-                  <TokenLogo token={token} />
-                  <span className="token-row-name">
-                    <span>{token.name}</span>
-                    <span className="muted">{token.symbol}</span>
-                  </span>
-                  {isConnected && (
-                    <span className="token-row-balance mono">
-                      {balances[token.symbol] == null
-                        ? "—"
-                        : formatToken(balances[token.symbol] ?? 0)}
-                    </span>
-                  )}
-                </button>
-              ))}
-              {filteredTokens.length === 0 && <p className="muted token-empty">No matching tokens.</p>}
+            <div className="token-list">
+              {availableTokens.length > 0 && (
+                <section className="token-section" aria-label="Available on testnet">
+                  <h3>Available on testnet</h3>
+                  {availableTokens.map(renderToken)}
+                </section>
+              )}
+              {viewOnlyTokens.length > 0 && (
+                <section className="token-section" aria-label="View only">
+                  <h3>View only</h3>
+                  {viewOnlyTokens.map(renderToken)}
+                </section>
+              )}
+              {isLoadingTokens && <p className="muted token-empty">Loading market assets…</p>}
+              {!isLoadingTokens && filteredTokens.length === 0 && <p className="muted token-empty">No matching tokens.</p>}
             </div>
           </div>
         </div>
