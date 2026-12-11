@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useAccount, useBalance, useConnect, useGasPrice, useSwitchChain } from "wagmi";
-import { formatUnits } from "viem";
+import { useAccount, useBalance, useConnect, useGasPrice, usePublicClient, useSwitchChain } from "wagmi";
+import { formatUnits, parseUnits } from "viem";
 import { config } from "@/lib/wagmi";
 import { TOKENS } from "@/lib/tokens";
 import { usePrices } from "@/lib/prices";
@@ -12,6 +12,43 @@ import { useMarkets } from "@/lib/markets";
 const FEE = 0.003;
 const SLIPPAGE = 0.005;
 const GAS_UNITS = BigInt(150000);
+const BASE_SEPOLIA_ID = 84532;
+const WETH_ADDRESS = "0x4200000000000000000000000000000000000006";
+const USDC_ADDRESS = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
+const QUOTER_V2_ADDRESS = "0xC5290058841028F1614F3A6F0F5816cAd0df5E27";
+const POOL_FEE = 3000;
+
+const QUOTER_V2_ABI = [
+  {
+    type: "function",
+    name: "quoteExactInputSingle",
+    stateMutability: "nonpayable",
+    inputs: [
+      {
+        name: "params",
+        type: "tuple",
+        components: [
+          { name: "tokenIn", type: "address" },
+          { name: "tokenOut", type: "address" },
+          { name: "amountIn", type: "uint256" },
+          { name: "fee", type: "uint24" },
+          { name: "sqrtPriceLimitX96", type: "uint160" },
+        ],
+      },
+    ],
+    outputs: [
+      { name: "amountOut", type: "uint256" },
+      { name: "sqrtPriceX96After", type: "uint160" },
+      { name: "initializedTicksCrossed", type: "uint32" },
+      { name: "gasEstimate", type: "uint256" },
+    ],
+  },
+] as const;
+
+type OnChainQuote =
+  | { key: string; status: "ready"; amountOut: bigint }
+  | { key: string; status: "error"; message: string }
+  | { key: string; status: "loading" };
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -30,6 +67,7 @@ export default function SwapCard() {
   const { data: gasPrice } = useGasPrice({ query: { enabled: !!chain } });
   const { prices, status, retry } = usePrices();
   const { data: marketCoins = [], isPending: marketCoinsLoading } = useMarkets();
+  const publicClient = usePublicClient({ chainId: BASE_SEPOLIA_ID });
 
   const [fromKey, setFromKey] = useState("ETH");
   const [toKey, setToKey] = useState("USDC");
@@ -37,6 +75,8 @@ export default function SwapCard() {
   const [flips, setFlips] = useState(0);
   const [phase, setPhase] = useState<"form" | "review" | "running" | "done">("form");
   const [step, setStep] = useState(0);
+  const [quoteRetry, setQuoteRetry] = useState(0);
+  const [onChainQuote, setOnChainQuote] = useState<OnChainQuote | null>(null);
 
   const selectorTokens = useMemo(() => {
     const firstCoinBySymbol = new Map<string, (typeof marketCoins)[number]>();
@@ -80,10 +120,68 @@ export default function SwapCard() {
   const unsupportedToken = !selectedFrom.availableOnTestnet || !selectedTo.availableOnTestnet;
 
   const amt = parseFloat(amount) || 0;
+  const isEthUsdcPair = (from === "ETH" && to === "USDC") || (from === "USDC" && to === "ETH");
+  const quoteAmountKey = `${chain?.id ?? "no-chain"}:${from}:${to}:${amount}:${quoteRetry}`;
+
+  useEffect(() => {
+    if (
+      !chain ||
+      chain.id !== BASE_SEPOLIA_ID ||
+      !publicClient ||
+      !isEthUsdcPair ||
+      !amount ||
+      !Number.isFinite(amt) ||
+      amt <= 0
+    ) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setOnChainQuote({ key: quoteAmountKey, status: "loading" });
+      try {
+        const tokenIn = from === "ETH" ? WETH_ADDRESS : USDC_ADDRESS;
+        const tokenOut = to === "ETH" ? WETH_ADDRESS : USDC_ADDRESS;
+        const tokenInDecimals = from === "ETH" ? 18 : 6;
+        const amountIn = parseUnits(amount, tokenInDecimals);
+        const quote = await publicClient.readContract({
+          address: QUOTER_V2_ADDRESS,
+          abi: QUOTER_V2_ABI,
+          functionName: "quoteExactInputSingle",
+          args: [{
+            tokenIn,
+            tokenOut,
+            amountIn,
+            fee: POOL_FEE,
+            sqrtPriceLimitX96: BigInt(0),
+          }],
+        });
+        if (cancelled) return;
+        setOnChainQuote({ key: quoteAmountKey, status: "ready", amountOut: quote[0] });
+      } catch (error) {
+        if (cancelled) return;
+        const message = error instanceof Error ? error.message : "The on-chain quote is unavailable.";
+        setOnChainQuote({ key: quoteAmountKey, status: "error", message });
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [amount, amt, chain, from, isEthUsdcPair, publicClient, quoteAmountKey, to]);
+
   const pIn = selectedFrom.availableOnTestnet ? prices[from] : 0;
   const pOut = selectedTo.availableOnTestnet ? prices[to] : 0;
   const out = !unsupportedToken && pIn && pOut ? ((amt * pIn) / pOut) * (1 - FEE) : 0;
   const minOut = out * (1 - SLIPPAGE);
+  const matchingOnChainQuote = onChainQuote?.key === quoteAmountKey ? onChainQuote : null;
+  const actualOutDecimals = to === "ETH" ? 18 : 6;
+  const actualOut = matchingOnChainQuote?.status === "ready"
+    ? Number(formatUnits(matchingOnChainQuote.amountOut, actualOutDecimals))
+    : null;
+  const actualSwapPrice = actualOut !== null && amt > 0
+    ? actualOut / amt
+    : null;
+  const marketPrice = pIn && pOut ? pIn / pOut : null;
   const ethBal = balance ? Number(formatUnits(balance.value, balance.decimals)) : null;
   const insufficient = fromKey === "ETH" && ethBal !== null && amt > ethBal;
   const feeEth = gasPrice ? Number(formatUnits(gasPrice * GAS_UNITS, 18)) : null;
@@ -225,6 +323,42 @@ export default function SwapCard() {
           <div className="muted mono" style={{ fontSize: 13, marginTop: 8 }}>{!unsupportedToken && pOut ? `≈ ${formatUsd(out * pOut)}` : "—"}</div>
         </div>
 
+        {isEthUsdcPair && chain?.id === BASE_SEPOLIA_ID && (
+          <div style={{ ...box, display: "flex", flexDirection: "column", gap: 10 }}>
+            <Row
+              label="Market Price"
+              value={marketPrice !== null
+                ? `1 ${from} ≈ ${formatToken(marketPrice)} ${to}`
+                : "Loading market price…"}
+            />
+            <Row
+              label="Actual Swap Price"
+              value={actualSwapPrice !== null
+                ? `1 ${from} ≈ ${formatToken(actualSwapPrice)} ${to}`
+                : matchingOnChainQuote?.status === "error"
+                  ? "Unavailable"
+                  : amt > 0
+                    ? "Loading on-chain quote…"
+                    : "Enter an amount"}
+            />
+            {matchingOnChainQuote?.status === "error" && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <span style={{ color: "var(--down)", fontSize: 13 }}>
+                  Could not fetch the on-chain quote.
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ height: 36, flex: "none" }}
+                  onClick={() => setQuoteRetry((value) => value + 1)}
+                >
+                  Try quote again
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {status === "error" && (
           <div style={{ ...box, borderColor: "var(--down)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <span style={{ color: "var(--down)", fontSize: 14 }}>Could not load prices.</span>
@@ -250,6 +384,22 @@ export default function SwapCard() {
                 <p style={{ margin: 0, lineHeight: 1.6 }}>{summary}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <Row label="Rate" value={`1 ${from} ≈ ${formatToken(pIn / pOut)} ${to}`} />
+                  {isEthUsdcPair && (
+                    <>
+                      <Row
+                        label="Market Price"
+                        value={marketPrice !== null
+                          ? `1 ${from} ≈ ${formatToken(marketPrice)} ${to}`
+                          : "Unavailable"}
+                      />
+                      <Row
+                        label="Actual Swap Price"
+                        value={actualSwapPrice !== null
+                          ? `1 ${from} ≈ ${formatToken(actualSwapPrice)} ${to}`
+                          : "Unavailable"}
+                      />
+                    </>
+                  )}
                   <Row label="Service fee (0.3%)" value={`${formatToken(amt * FEE)} ${from}`} />
                   <Row label="Network fee" value={feeEth !== null ? `≈ ${formatToken(feeEth)} ETH` : "—"} />
                   <Row label="Minimum received" value={`${formatToken(minOut)} ${to}`} />
