@@ -1,0 +1,357 @@
+.page {
+  display: flex;
+  max-width: 960px;
+  flex-direction: column;
+  gap: 42px;
+  padding-top: 48px;
+  padding-bottom: 80px;
+}
+
+.pageHeader,
+.sectionHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.pageHeader h1 {
+  margin: 0;
+  font-size: clamp(32px, 5vw, 48px);
+}
+
+.pageHeader p {
+  margin: 8px 0 0;
+}
+
+.eyebrow {
+  margin: 0 0 12px !important;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.totalCard {
+  display: flex;
+  min-width: 180px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.totalLabel {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.totalCard strong {
+  font-size: 20px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sectionHeader h2,
+.stateCard h2 {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 28px);
+}
+
+.sectionHeader p,
+.stateCard p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.networkBadge {
+  padding: 7px 11px;
+  border: 1px solid rgba(212, 255, 63, .28);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.holdingsCard {
+  padding: 0;
+  overflow: hidden;
+}
+
+.holdingHeader,
+.holdingRow,
+.skeletonRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, .7fr) minmax(130px, .6fr);
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.holdingHeader {
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.holdingHeader span:not(:first-child) {
+  text-align: right;
+}
+
+.holdingRow + .holdingRow {
+  border-top: 1px solid var(--border);
+}
+
+.asset {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.asset>span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.asset strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tokenIcon,
+.stateIcon,
+.historyIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.tokenIcon {
+  width: 38px;
+  height: 38px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ethIcon {
+  background: rgba(136, 146, 255, .16);
+  color: #A7B0FF;
+}
+
+.usdcIcon {
+  background: rgba(39, 117, 202, .18);
+  color: #68A9F5;
+}
+
+.amount,
+.value {
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-size: 13px;
+}
+
+.value {
+  color: var(--text);
+}
+
+.emptyHoldings,
+.stateCard,
+.historyEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.emptyHoldings {
+  min-height: 168px;
+  gap: 10px;
+  padding: 24px;
+}
+
+.emptyHoldings p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.swapLink {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stateCard {
+  gap: 14px;
+  min-height: 280px;
+  padding: 32px;
+}
+
+.stateCard p {
+  max-width: 420px;
+  margin: 0;
+}
+
+.stateIcon,
+.historyIcon {
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(212, 255, 63, .25);
+  background: rgba(212, 255, 63, .08);
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.historyEmpty {
+  min-height: 240px;
+  gap: 12px;
+  padding: 32px;
+}
+
+.historyEmpty h3,
+.historyEmpty p {
+  margin: 0;
+}
+
+.historyEmpty h3 {
+  font-size: 16px;
+}
+
+.historyEmpty p {
+  font-size: 14px;
+}
+
+.historyEmpty a {
+  margin-top: 4px;
+}
+
+.inlineError,
+.priceError {
+  padding: 16px 20px;
+  color: var(--down);
+  font-size: 13px;
+}
+
+.priceError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.priceError button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.skeletonRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeletonRow {
+  border-bottom: 1px solid var(--border);
+}
+
+.skeletonToken,
+.skeletonAmount,
+.skeletonValue,
+.skeletonTotal {
+  display: block;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--raised);
+}
+
+.skeletonToken {
+  width: 110px;
+}
+
+.skeletonAmount {
+  width: 95px;
+  justify-self: end;
+}
+
+.skeletonValue {
+  width: 84px;
+  justify-self: end;
+}
+
+.skeletonTotal {
+  width: 100px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    gap: 32px;
+    padding-top: 32px;
+    padding-bottom: 56px;
+  }
+
+  .pageHeader,
+  .sectionHeader {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .totalCard {
+    width: 100%;
+  }
+
+  .holdingHeader,
+  .holdingRow,
+  .skeletonRow {
+    grid-template-columns: minmax(0, 1fr) minmax(80px, .8fr);
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .holdingHeader span:last-child,
+  .value,
+  .skeletonValue {
+    display: none;
+  }
+
+  .asset {
+    gap: 8px;
+  }
+
+  .tokenIcon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .amount {
+    font-size: 12px;
+  }
+
+  .stateCard,
+  .historyEmpty {
+    padding: 24px 18px;
+  }
+}
