@@ -10,7 +10,7 @@ import { formatToken, formatUsd } from "@/lib/format";
 const HEADLINE = "Swap tokens without the confusion.";
 const INTRO_KEY = "plainswap_intro_seen";
 const SCRAMBLE_CHARACTERS = "0123456789abcdef!<>[]{}#$%";
-const TRANSLATOR_SAMPLE_QUOTE = 1459.41;
+const TRANSLATOR_SAMPLE_QUOTE = "1,459.41";
 const STABLECOINS = new Set([
   "AUSD", "BUSD", "CRVUSD", "DAI", "DOLA", "FDUSD", "FRAX", "GHO", "LUSD",
   "PYUSD", "SUSD", "TUSD", "USDB", "USDC", "USDD", "USDE", "USDF", "USD0",
@@ -21,7 +21,7 @@ const TRANSLATIONS = [
   {
     field: "amountOutMinimum",
     raw: "1452116000",
-    plain: `At a sample quote of ${TRANSLATOR_SAMPLE_QUOTE.toFixed(2)} USDC, you get at least 1,452.11 USDC.`,
+    plain: `At a sample quote of ${TRANSLATOR_SAMPLE_QUOTE} USDC, you get at least 1,452.11 USDC.`,
   },
   { field: "fee", raw: "3000", plain: "The pool charges a 0.3% fee." },
   { field: "deadline", raw: "1765400000", plain: "If it is not done in 20 minutes, it is cancelled." },
