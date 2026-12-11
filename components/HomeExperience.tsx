@@ -183,7 +183,8 @@ function useRevealInView() {
 
 function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[number] & { index: number }) {
   const { rowRef, entered } = useRevealInView();
-  const [visibleText, setVisibleText] = useState("");
+  const [scrambledText, setScrambledText] = useState("");
+  const [resolved, setResolved] = useState(false);
 
   useEffect(() => {
     if (!entered) return;
@@ -192,19 +193,24 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
     let frame = 0;
     const timer = setTimeout(() => {
       if (media.matches) {
-        setVisibleText(plain);
+        setResolved(true);
         return;
       }
 
+      setScrambledText(scrambleText(plain, 0));
       const start = performance.now();
       let lastUpdate = 0;
       const animate = (now: number) => {
+        const progress = Math.min(1, (now - start) / 420);
+        if (progress === 1) {
+          setResolved(true);
+          return;
+        }
         if (now - lastUpdate >= 38) {
           lastUpdate = now;
-          setVisibleText(scrambleText(plain, Math.min(1, (now - start) / 420)));
+          setScrambledText(scrambleText(plain, progress));
         }
-        if (now - start < 420) frame = requestAnimationFrame(animate);
-        else setVisibleText(plain);
+        frame = requestAnimationFrame(animate);
       };
       frame = requestAnimationFrame(animate);
     }, delay);
@@ -212,7 +218,7 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
       if (!media.matches) return;
       clearTimeout(timer);
       cancelAnimationFrame(frame);
-      setVisibleText(plain);
+      setResolved(true);
     };
     media.addEventListener("change", finish);
     return () => {
@@ -223,11 +229,11 @@ function TranslationRow({ field, raw, plain, index }: (typeof TRANSLATIONS)[numb
   }, [entered, index, plain]);
 
   return (
-    <div className={`home-translation-row${visibleText ? " is-visible" : ""}`} ref={rowRef}>
+    <div className={`home-translation-row${resolved || scrambledText ? " is-visible" : ""}`} ref={rowRef}>
       <code className="home-translation-raw">{field}: {raw}</code>
       <p className="home-translation-plain">
         <span className="sr-only">{plain}</span>
-        <span aria-hidden="true">{visibleText}</span>
+        <span aria-hidden="true">{resolved ? plain : scrambledText}</span>
       </p>
     </div>
   );
